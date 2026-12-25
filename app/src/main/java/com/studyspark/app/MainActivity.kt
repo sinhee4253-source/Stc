@@ -1,6 +1,7 @@
 package com.studyspark.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -10,121 +11,254 @@ import android.view.Gravity
 import android.widget.*
 
 class MainActivity : Activity() {
-    private lateinit var info: TextView
-    private lateinit var link: EditText
+    private lateinit var status: TextView
+    private lateinit var linkInput: EditText
+    private lateinit var library: LinearLayout
+    private lateinit var timerDisplay: TextView
     private var timer: CountDownTimer? = null
-    private var remaining = 25 * 60L
+    private var remainingSeconds = 25 * 60L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 35, 28, 24)
+            setPadding(28, 32, 28, 28)
             setBackgroundColor(0xFFF7F9FF.toInt())
         }
-        val scroll = ScrollView(this).apply { addView(root) }
-        setContentView(scroll)
-        fun text(s: String, size: Float = 16f): TextView = TextView(this).apply {
-            text = s; textSize = size; setTextColor(0xFF18223B.toInt())
-            setPadding(0, 10, 0, 10); root.addView(this)
+        setContentView(ScrollView(this).apply { addView(root) })
+
+        fun heading(value: String, size: Float = 18f): TextView =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(0xFF172540.toInt())
+                setPadding(0, 12, 0, 8)
+                root.addView(this)
+            }
+
+        fun action(value: String, onTap: () -> Unit): Button =
+            Button(this).apply {
+                text = value
+                setAllCaps(false)
+                setOnClickListener { onTap() }
+                root.addView(this)
+            }
+
+        heading("STUDY SPARK ✦", 27f)
+        heading("영상 하나 보고, 공부 한 번 시작하기.", 15f)
+        heading("유튜브 영상 추가")
+        linkInput = EditText(this).apply {
+            hint = "유튜브 영상 또는 Shorts 링크"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            root.addView(this)
         }
-        fun button(s: String, action: () -> Unit) = Button(this).apply {
-            text = s; setOnClickListener { action() }; root.addView(this)
+        action("＋ 유튜브 영상 저장") {
+            val id = youtubeId(linkInput.text.toString())
+            if (id == null) {
+                toast("유효한 YouTube 주소를 입력해 주세요")
+            } else {
+                val title = "YouTube · $id"
+                VideoStore.add(this, SavedVideo("youtube", "https://www.youtube.com/watch?v=$id", title, id))
+                linkInput.setText("")
+                updateLibrary()
+                toast("영상이 저장됐어요")
+            }
         }
-        text("STUDY SPARK ✦", 27f)
-        text("보고 끝내지 말고, 바로 시작하자.")
-        text("유튜브 영상 등록", 20f)
-        link = EditText(this).apply {
-            hint = "https://www.youtube.com/watch?v=..."
-            setSingleLine(true); inputType = 17; root.addView(this)
-        }
-        button("유튜브 영상 저장 · 위젯에 지정") {
-            val id = youtubeId(link.text.toString())
-            if (id == null) { toast("올바른 유튜브 영상 링크를 입력해 주세요"); return@button }
-            save("youtube", "https://www.youtube.com/watch?v=" + id, "YouTube · " + id, id)
-        }
-        text("내 영상 등록", 20f)
-        button("휴대폰에서 영상 선택") {
+        action("＋ 내 휴대폰 영상 추가") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "video/*"
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-            }, 42)
+            }, PICK_VIDEO)
         }
-        text("저장된 영상 · 터치하면 위젯에 지정", 20f)
-        val savedList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; root.addView(this) }
-        info = text("", 16f)
-        fun renderList() {
-            savedList.removeAllViews()
-            VideoStore.all(this).forEachIndexed { index, video ->
-                Button(this).apply {
-                    text = (if (VideoStore.selectedIndex(this@MainActivity) == index) "✓ " else "") + video.title
-                    setOnClickListener { VideoStore.select(this@MainActivity, index); updateInfo(); renderList() }
-                    savedList.addView(this)
-                }
-            }
+        heading("내 영상 보관함")
+        heading("영상 제목을 누르면 위젯에 적용돼요. 길게 누르면 이름 수정·삭제.", 13f)
+        library = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            root.addView(this)
         }
-        renderList()
-        button("다음 영상으로 변경") { VideoStore.next(this); updateInfo(); renderList() }
-        button("▶ 선택 영상 재생") { playSelected() }
-        text("집중 타이머", 20f)
-        val timerLabel = text("25:00", 26f).apply { gravity = Gravity.CENTER }
-        button("25분 집중 시작 / 다시 시작") {
-            timer?.cancel(); remaining = 25 * 60L
-            timer = object : CountDownTimer(remaining * 1000, 1000) {
-                override fun onTick(ms: Long) {
-                    remaining = ms / 1000
-                    timerLabel.text = "%02d:%02d".format(remaining / 60, remaining % 60)
-                }
-                override fun onFinish() { timerLabel.text = "완료!"; toast("25분 집중 완료") }
-            }.start()
+        status = heading("")
+        action("▶ 지금 선택된 영상 재생") { playSelected() }
+        action("❯ 다음 영상") {
+            VideoStore.next(this)
+            updateLibrary()
         }
-        button("타이머 정지") { timer?.cancel() }
-        text("홈 화면 빈 곳 길게 누르기 → 위젯 → Study Spark → 추가.", 14f)
-        updateInfo()
+        action("⤨ 무작위 영상 선택") {
+            VideoStore.random(this)
+            updateLibrary()
+        }
+        heading("집중 타이머")
+        timerDisplay = heading("25:00", 29f).apply { gravity = Gravity.CENTER }
+        action("10분 집중") { startTimer(10) }
+        action("25분 집중") { startTimer(25) }
+        action("50분 집중") { startTimer(50) }
+        action("일시정지") {
+            timer?.cancel()
+            toast("타이머가 일시정지됐어요")
+        }
+        action("이어하기") { resumeTimer() }
+        heading("홈 화면을 길게 누른 뒤 → 위젯 → Study Spark를 추가해 봐.", 14f)
+        updateLibrary()
         if (intent?.action == "PLAY_SELECTED") playSelected()
     }
-    private fun youtubeId(s: String): String? {
-        val uri = try { Uri.parse(s.trim()) } catch (_: Exception) { return null }
+
+    private fun updateLibrary() {
+        library.removeAllViews()
+        val videos = VideoStore.all(this)
+        val selected = VideoStore.selectedIndex(this)
+        if (videos.isEmpty()) {
+            library.addView(TextView(this).apply {
+                text = "아직 영상이 없어요. 링크나 내 영상을 추가해 주세요."
+                setPadding(0, 15, 0, 15)
+            })
+        }
+        videos.forEachIndexed { index, video ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val title = Button(this).apply {
+                text = (if (index == selected) "✓ " else "") +
+                    (if (video.favorite) "★ " else "") + video.title
+                setAllCaps(false)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    VideoStore.select(this@MainActivity, index)
+                    updateLibrary()
+                }
+                setOnLongClickListener {
+                    showVideoOptions(index)
+                    true
+                }
+            }
+            val star = Button(this).apply {
+                text = if (video.favorite) "★" else "☆"
+                contentDescription = "즐겨찾기 전환"
+                setOnClickListener {
+                    VideoStore.toggleFavorite(this@MainActivity, index)
+                    updateLibrary()
+                }
+            }
+            row.addView(title)
+            row.addView(star)
+            library.addView(row)
+        }
+        status.text = VideoStore.selected(this)?.title?.let { "위젯 선택 영상: $it" }
+            ?: "위젯에 표시할 영상을 등록해 주세요"
+    }
+
+    private fun showVideoOptions(index: Int) {
+        val video = VideoStore.all(this).getOrNull(index) ?: return
+        AlertDialog.Builder(this)
+            .setTitle(video.title)
+            .setItems(arrayOf("이름 바꾸기", "영상 삭제", "취소")) { _, which ->
+                when (which) {
+                    0 -> {
+                        val field = EditText(this).apply {
+                            setText(video.title)
+                            setSingleLine(true)
+                        }
+                        AlertDialog.Builder(this)
+                            .setTitle("영상 이름 바꾸기")
+                            .setView(field)
+                            .setNegativeButton("취소", null)
+                            .setPositiveButton("저장") { _, _ ->
+                                VideoStore.rename(this, index, field.text.toString())
+                                updateLibrary()
+                            }.show()
+                    }
+                    1 -> AlertDialog.Builder(this)
+                        .setTitle("이 영상을 목록에서 삭제할까요?")
+                        .setMessage("휴대폰에 저장된 원본 영상은 삭제되지 않아요.")
+                        .setNegativeButton("취소", null)
+                        .setPositiveButton("삭제") { _, _ ->
+                            VideoStore.remove(this, index)
+                            updateLibrary()
+                        }.show()
+                }
+            }.show()
+    }
+
+    private fun startTimer(minutes: Int) {
+        timer?.cancel()
+        remainingSeconds = minutes * 60L
+        timerDisplay.text = "%02d:00".format(minutes)
+        resumeTimer()
+    }
+
+    private fun resumeTimer() {
+        timer?.cancel()
+        if (remainingSeconds <= 0) return
+        timer = object : CountDownTimer(remainingSeconds * 1000, 1000) {
+            override fun onTick(ms: Long) {
+                remainingSeconds = (ms + 999) / 1000
+                timerDisplay.text = "%02d:%02d".format(
+                    remainingSeconds / 60, remainingSeconds % 60
+                )
+            }
+            override fun onFinish() {
+                remainingSeconds = 0
+                timerDisplay.text = "집중 완료!"
+                toast("집중 시간이 끝났어요")
+            }
+        }.start()
+    }
+
+    private fun youtubeId(input: String): String? {
+        val uri = try { Uri.parse(input.trim()) } catch (_: Exception) { return null }
         val host = (uri.host ?: "").lowercase()
         val id = when {
             host == "youtu.be" || host == "www.youtu.be" -> uri.pathSegments.firstOrNull()
             host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com" ->
-                if (uri.pathSegments.firstOrNull() == "shorts" || uri.pathSegments.firstOrNull() == "embed")
-                    uri.pathSegments.getOrNull(1)
-                else uri.getQueryParameter("v")
+                if (uri.pathSegments.firstOrNull() in listOf("shorts", "embed", "live"))
+                    uri.pathSegments.getOrNull(1) else uri.getQueryParameter("v")
             else -> null
         }
         return id?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
     }
-    private fun save(type: String, url: String, title: String, id: String = "") {
-        VideoStore.add(this, SavedVideo(type, url, title, id))
-        updateInfo(); toast("영상이 저장됐어요")
-        recreate()
-    }
-    private fun updateInfo() {
-        info.text = VideoStore.selected(this)?.title ?: "아직 등록된 영상이 없습니다"
-    }
+
     private fun playSelected() {
-        val url = VideoStore.selected(this)?.url ?: run { toast("먼저 영상을 등록해 주세요"); return }
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val video = VideoStore.selected(this) ?: run {
+            toast("먼저 영상을 등록해 주세요")
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.url)).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        try { startActivity(intent) } catch (_: Exception) { toast("재생 앱을 찾을 수 없어요") }
+        try { startActivity(intent) } catch (_: Exception) {
+            toast("영상 재생 앱을 찾을 수 없어요")
+        }
     }
-    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
-    @Deprecated("Uses startActivityForResult for a small dependency-free prototype")
+
+    private fun toast(value: String) =
+        Toast.makeText(this, value, Toast.LENGTH_SHORT).show()
+
+    @Deprecated("Uses Android document picker without external dependencies")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 42 || resultCode != RESULT_OK) return
+        if (requestCode != PICK_VIDEO || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         try {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
         } catch (_: SecurityException) { }
-        var name = "내 영상"
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) name = c.getString(0) ?: name
+        var title = "내 영상"
+        contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) title = cursor.getString(0) ?: title
         }
-        save("local", uri.toString(), name)
+        VideoStore.add(this, SavedVideo("local", uri.toString(), title))
+        updateLibrary()
+        toast("내 영상을 등록했어요")
     }
-    override fun onDestroy() { timer?.cancel(); super.onDestroy() }
+
+    override fun onDestroy() {
+        timer?.cancel()
+        super.onDestroy()
+    }
+
+    companion object { private const val PICK_VIDEO = 42 }
 }
