@@ -1,11 +1,20 @@
-# Study Spark 0.3 — Android
+# Study Spark 0.4 — Android
 
-Native Android app with home screen video thumbnail widget, YouTube links, local video selection, favorite videos, video renaming/deletion, random video selection and 10/25/50-minute focus timers.
+Study-motivation video library and home-screen widget for Android.
 
-The thumbnail widget opens the selected video in the associated video app; it cannot play a video inline. Selected local videos stay on the device and are not uploaded.
+## Add videos directly from the YouTube app
+
+1. Open a video or Short in the YouTube app.
+2. Tap **Share (공유)**.
+3. Select **Study Spark** in Android's share sheet (tap **More (더보기)** if needed).
+4. Study Spark automatically saves the shared YouTube link and sets it as the current widget video.
+
+Alternatively use **클립보드 링크 붙여넣기** or paste a URL manually. YouTube videos are opened in the YouTube app; Study Spark does not download them.
+
+Other features: local video picker, 4×2 resizable thumbnail widget, favorites, title editing, removing items from the app list, random/next video selection, 10/25/50-minute focus timer. Local files are selected from the device, not uploaded. The widget opens the current video on tap; it doesn't play the video inline. The timer is activity-based and is not a background alarm.
 
 ## Install
 
-Find the latest successful **Build Android APK** run in GitHub Actions. Download the **StudySpark-debug-apk** artifact and unzip it to obtain `app-debug.apk`. Android may request permission to install from your file manager.
+In GitHub Actions, open the most recent successful **Build Android APK** workflow. Download the **StudySpark-debug-apk** artifact and extract `app-debug.apk`. Open the APK on an Android phone and allow installation from that source if prompted.
 
-This is a personal debug APK, not a Play Store release. Focus countdown currently runs only while the Activity stays alive and is not a background alarm.
+This is an unsigned release / personal signed debug build for testing, not a Play Store app; physical-device functionality has not been verified.
