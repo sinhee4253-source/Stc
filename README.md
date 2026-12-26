@@ -18,3 +18,8 @@ Other features: local video picker, 4×2 resizable thumbnail widget, favorites, 
 In GitHub Actions, open the most recent successful **Build Android APK** workflow. Download the **StudySpark-debug-apk** artifact and extract `app-debug.apk`. Open the APK on an Android phone and allow installation from that source if prompted.
 
 This is an unsigned release / personal signed debug build for testing, not a Play Store app; physical-device functionality has not been verified.
+
+
+## v0.7 install compatibility
+
+v0.7 uses applicationId `com.studyspark.app.fresh` so it can install alongside previously signed `com.studyspark.app` builds. Existing videos remain in the old app and are not automatically imported. Do not uninstall the old app before recording any links you need. Future updates to this new package require the same signing certificate; the workflow currently caches its debug signing keystore on a best-effort basis. Device installation and upgrade tests are still needed.
