@@ -1,13 +1,18 @@
-name: Build Android APK
+name: Build and Publish Study Spark APK
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,10 +28,32 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then echo "Android sdkmanager not found"; exit 1; fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore debug signing key (best effort)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: studyspark-debug-signing-v1
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Upload installable APK
+      - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: StudySpark-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish versioned APK on GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
+          test -n "$VERSION"
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+          else
+            gh release create "$TAG" \
+              "app/build/outputs/apk/debug/app-debug.apk#StudySpark-$TAG.apk" \
+              --title "Study Spark $TAG" \
+              --notes "홈 화면 위젯, 유튜브 공유, 작은 창 재생, 앱 내 업데이트 확인 기능. APK를 직접 다운로드해 설치하세요. 기존 버전과 서명 키가 다르면 덮어쓰기 설치가 불가능할 수 있습니다." \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi
