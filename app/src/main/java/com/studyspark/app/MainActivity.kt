@@ -2,6 +2,8 @@ package com.studyspark.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -46,12 +48,21 @@ class MainActivity : Activity() {
 
         heading("STUDY SPARK ✦", 27f)
         heading("영상 하나 보고, 공부 한 번 시작하기.", 15f)
+        heading("유튜브 앱에서 공유 → Study Spark로 바로 저장할 수 있어요.", 14f)
         heading("유튜브 영상 추가")
         linkInput = EditText(this).apply {
             hint = "유튜브 영상 또는 Shorts 링크"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             root.addView(this)
+        }
+        action("📋 클립보드 링크 붙여넣기") {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val pasted = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+            if (pasted.isBlank()) toast("복사한 링크가 없어요") else {
+                linkInput.setText(pasted)
+                toast("링크를 붙여넣었어요. 저장 버튼을 눌러 주세요")
+            }
         }
         action("＋ 유튜브 영상 저장") {
             val id = youtubeId(linkInput.text.toString())
@@ -101,6 +112,32 @@ class MainActivity : Activity() {
         heading("홈 화면을 길게 누른 뒤 → 위젯 → Study Spark를 추가해 봐.", 14f)
         updateLibrary()
         if (intent?.action == "PLAY_SELECTED") playSelected()
+        else handleSharedIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleSharedIntent(intent)
+    }
+
+    private fun handleSharedIntent(received: Intent?) {
+        if (received?.action != Intent.ACTION_SEND || received.type != "text/plain") return
+        val text = received.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        val candidate = Regex("https?://[^\\s]+").findAll(text)
+            .map { it.value.trimEnd('.', ',', ')', ']', '!', '。') }
+            .firstOrNull { youtubeId(it) != null }
+            ?: text.trim()
+        val id = youtubeId(candidate)
+        if (id == null) {
+            toast("공유된 내용에 유튜브 영상 링크가 없어요")
+            return
+        }
+        val video = SavedVideo("youtube", "https://www.youtube.com/watch?v=$id", "YouTube · $id", id)
+        VideoStore.add(this, video)
+        linkInput.setText("")
+        updateLibrary()
+        toast("유튜브 영상을 Study Spark에 저장했어요")
     }
 
     private fun updateLibrary() {
