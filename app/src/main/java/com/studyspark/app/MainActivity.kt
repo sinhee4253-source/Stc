@@ -256,16 +256,11 @@ class MainActivity : Activity() {
     }
 
     private fun playSelected() {
-        val video = VideoStore.selected(this) ?: run {
+        if (VideoStore.selected(this) == null) {
             toast("먼저 영상을 등록해 주세요")
             return
         }
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.url)).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        try { startActivity(intent) } catch (_: Exception) {
-            toast("영상 재생 앱을 찾을 수 없어요")
-        }
+        startActivity(Intent(this, PlayerActivity::class.java))
     }
 
     private fun toast(value: String) =
