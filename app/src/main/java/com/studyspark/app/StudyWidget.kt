@@ -25,8 +25,9 @@ class StudyWidget : AppWidgetProvider() {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget)
             views.setTextViewText(R.id.widgetVideo, selected?.title ?: "영상을 추가해 주세요")
-            val playIntent = Intent(context, MainActivity::class.java).apply {
-                action = "PLAY_SELECTED"; flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            val playIntent = Intent(context, if (selected == null) MainActivity::class.java else PlayerActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(PlayerActivity.EXTRA_FLOAT, true)
             }
             val play = PendingIntent.getActivity(context, id, playIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widgetVideo, play)
