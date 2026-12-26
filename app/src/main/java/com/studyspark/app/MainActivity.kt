@@ -11,7 +11,6 @@ import java.net.URL
 import java.util.concurrent.Executors
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.CountDownTimer
