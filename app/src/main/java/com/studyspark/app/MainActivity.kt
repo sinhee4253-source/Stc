@@ -2,6 +2,13 @@ package com.studyspark.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -99,6 +106,9 @@ class MainActivity : Activity() {
             VideoStore.random(this)
             updateLibrary()
         }
+        heading("앱 업데이트")
+        action("🔄 새 버전 확인") { checkForUpdates(showResult = true) }
+        heading("GitHub에 정식으로 올라온 APK만 확인해요. 설치 전에는 확인을 요청해요.", 13f)
         heading("집중 타이머")
         timerDisplay = heading("25:00", 29f).apply { gravity = Gravity.CENTER }
         action("10분 집중") { startTimer(10) }
@@ -111,6 +121,7 @@ class MainActivity : Activity() {
         action("이어하기") { resumeTimer() }
         heading("홈 화면을 길게 누른 뒤 → 위젯 → Study Spark를 추가해 봐.", 14f)
         updateLibrary()
+        checkForUpdates(showResult = false)
         if (intent?.action == "PLAY_SELECTED") playSelected()
         else handleSharedIntent(intent)
     }
@@ -138,6 +149,102 @@ class MainActivity : Activity() {
         linkInput.setText("")
         updateLibrary()
         toast("유튜브 영상을 Study Spark에 저장했어요")
+    }
+
+
+    /** This only checks the official GitHub Releases endpoint; no self-install permissions. */
+    private fun checkForUpdates(showResult: Boolean) {
+        UPDATE_EXECUTOR.execute {
+            var message: String? = null
+            var newVersion: String? = null
+            var releaseNotes = ""
+            var downloadUrl: String? = null
+            try {
+                val conn = URL(UPDATE_API).openConnection() as HttpURLConnection
+                conn.connectTimeout = 7000
+                conn.readTimeout = 7000
+                conn.setRequestProperty("Accept", "application/vnd.github+json")
+                conn.setRequestProperty("User-Agent", "StudySpark-Android")
+                val code = conn.responseCode
+                if (code == 200) {
+                    val json = conn.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                    newVersion = json.optString("tag_name").removePrefix("v")
+                    releaseNotes = json.optString("body", "")
+                    val assets = json.optJSONArray("assets")
+                    if (assets != null) {
+                        for (i in 0 until assets.length()) {
+                            val asset = assets.optJSONObject(i) ?: continue
+                            if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
+                                val url = asset.optString("browser_download_url")
+                                if (url.startsWith("https://github.com/sinhee4253-source/Stc/releases/download/")) {
+                                    downloadUrl = url
+                                    break
+                                }
+                            }
+                        }
+                    }
+                    if (downloadUrl == null) message = "새 릴리스에 APK 설치 파일이 없어요."
+                } else if (code == 404) {
+                    message = "아직 공개된 업데이트가 없어요."
+                } else {
+                    message = "업데이트 서버 응답: $code"
+                }
+                conn.disconnect()
+            } catch (_: Exception) {
+                message = "인터넷 연결을 확인하고 다시 시도해 주세요."
+            }
+
+            val newer = newVersion != null && isNewer(newVersion!!, currentVersion())
+            val finalUrl = downloadUrl
+            val version = newVersion ?: ""
+            val notes = releaseNotes
+            val result = message
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (newer && finalUrl != null) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Study Spark $version 업데이트")
+                        .setMessage(
+                            "현재 버전: ${currentVersion()}\\n새 버전: $version\\n\\n" +
+                            notes.take(700) +
+                            "\\n\\nAPK가 다운로드되면 휴대폰에서 직접 설치해 주세요. " +
+                            "기존 버전과 서명 키가 다르면 덮어쓰기가 안 될 수 있어요."
+                        )
+                        .setNegativeButton("나중에", null)
+                        .setPositiveButton("APK 다운로드") { _, _ ->
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(finalUrl)))
+                            } catch (_: Exception) {
+                                toast("다운로드 페이지를 열 수 없어요")
+                            }
+                        }
+                        .show()
+                } else if (showResult) {
+                    AlertDialog.Builder(this)
+                        .setTitle("업데이트 확인")
+                        .setMessage(
+                            result ?: if (newer) "새 버전이 있지만 APK 다운로드 링크를 찾지 못했어요."
+                            else "최신 버전이에요. (현재 ${currentVersion()})"
+                        )
+                        .setPositiveButton("확인", null).show()
+                }
+            }
+        }
+    }
+
+    private fun currentVersion(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+    } catch (_: Exception) { "0" }
+
+    private fun isNewer(latest: String, current: String): Boolean {
+        val a = latest.split(".").map { it.toIntOrNull() ?: 0 }
+        val b = current.split(".").map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
     }
 
     private fun updateLibrary() {
@@ -292,5 +399,9 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    companion object { private const val PICK_VIDEO = 42 }
+    companion object {
+        private const val PICK_VIDEO = 42
+        private const val UPDATE_API = "https://api.github.com/repos/sinhee4253-source/Stc/releases/latest"
+        private val UPDATE_EXECUTOR = Executors.newSingleThreadExecutor()
+    }
 }
