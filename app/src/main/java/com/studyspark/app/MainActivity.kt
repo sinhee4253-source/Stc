@@ -325,7 +325,7 @@ class MainActivity : Activity() {
                 text = (if (index == selected) "✓ " else "") +
                     (if (video.favorite) "★ " else "") +
                     (if (video.type == "youtube") "▶ " else "▣ ") + video.title
-                isAllCaps = false
+                setAllCaps(false)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
                     VideoStore.select(this@MainActivity, index)
