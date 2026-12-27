@@ -116,7 +116,12 @@ class MainActivity : Activity() {
         status = heading("")
         action("▶ 선택한 영상 작은 창으로 즉시 재생") {
             if (VideoStore.selected(this) == null) toast("영상을 먼저 저장해 주세요")
-            else startActivity(Intent(this, FloatingPlayerActivity::class.java))
+            else {
+                currentFocus?.clearFocus()
+                val input = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                input.hideSoftInputFromWindow(window.decorView.windowToken, 0)
+                startActivity(Intent(this, FloatingPlayerActivity::class.java))
+            }
         }
         action("❯ 위젯의 다음 영상") {
             VideoStore.next(this); updateLibrary()
