@@ -6,8 +6,8 @@ android {
         applicationId = "com.studyspark.app.stable"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.2"
+        versionCode = 15
+        versionName = "1.3"
     }
     // The signing key MUST be explicit. Generating a different debug key on
     // each hosted runner causes Android INSTALL_FAILED_UPDATE_INCOMPATIBLE.
