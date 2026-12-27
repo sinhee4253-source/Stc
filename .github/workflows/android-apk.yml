@@ -66,7 +66,7 @@ jobs:
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
           KEY_SHA=$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | cut -d' ' -f1)
-          APK_SHA=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep 'Signer #1 certificate SHA-256 digest:' | awk '{print $NF}')
+          APK_SHA=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -m1 'certificate SHA-256 digest:' | awk '{print $NF}')
           echo "Signing key: $KEY_SHA"
           echo "APK signer:  $APK_SHA"
           test "$KEY_SHA" = "$APK_SHA" || { echo "::error::APK and configured signing key differ"; exit 1; }
