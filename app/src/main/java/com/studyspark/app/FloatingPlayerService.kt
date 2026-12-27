@@ -131,7 +131,7 @@ class FloatingPlayerService : Service() {
             webView = web
             web.settings.javaScriptEnabled = true
             web.settings.domStorageEnabled = true
-            web.settings.mediaPlaybackRequiresUserGesture = true
+            web.settings.mediaPlaybackRequiresUserGesture = false
             web.webChromeClient = WebChromeClient()
             web.webViewClient = WebViewClient()
             web.setBackgroundColor(Color.BLACK)
@@ -143,7 +143,7 @@ class FloatingPlayerService : Service() {
                   <meta name="viewport" content="width=device-width, initial-scale=1">
                   <style>html,body{margin:0;background:#000;width:100%;height:100%}
                   iframe{width:100%;height:100%;border:0}</style></head><body>
-                  <iframe src="https://www.youtube-nocookie.com/embed/$id?playsinline=1&controls=1"
+                  <iframe src="https://www.youtube-nocookie.com/embed/$id?playsinline=1&controls=1&autoplay=1"
                   allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
                   </body></html>
                 """.trimIndent()
