@@ -24,7 +24,8 @@ class StudyWidget : AppWidgetProvider() {
         val selected = VideoStore.selected(context)
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget)
-            views.setTextViewText(R.id.widgetVideo, selected?.title ?: "영상을 추가해 주세요")
+            views.setTextViewText(R.id.widgetTitle, "STUDY SPARK · 저장된 영상 ${VideoStore.all(context).size}개")
+            views.setTextViewText(R.id.widgetVideo, selected?.title ?: "공유로 영상 추가하기")
             val playIntent = Intent(context, if (selected == null) MainActivity::class.java else FloatingPlayerActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
