@@ -33,14 +33,14 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
-          key: studyspark-player-v1-debug-signing
+          key: studyspark-stable-v2-signing
       - name: Generate first signing key or fail safely
         env:
           CACHE_HIT: ${{ steps.signing.outputs.cache-hit }}
         run: |
           VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
           if [ "$CACHE_HIT" != "true" ]; then
-            if [ "$VERSION" != "1.0" ]; then
+            if [ "$VERSION" != "1.2" ]; then
               echo "::error::Existing app certificate cache is unavailable. Refusing to generate a conflicting update signature."
               exit 1
             fi
@@ -56,9 +56,20 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ~/.android/debug.keystore
-          key: studyspark-player-v1-debug-signing
+          key: studyspark-stable-v2-signing
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK certificate matches persistent keystore
+        run: |
+          SDKROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER=$(find "$SDKROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
+          KEY_SHA=$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | cut -d' ' -f1)
+          APK_SHA=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep 'Signer #1 certificate SHA-256 digest:' | awk '{print $NF}')
+          echo "Signing key: $KEY_SHA"
+          echo "APK signer:  $APK_SHA"
+          test "$KEY_SHA" = "$APK_SHA" || { echo "::error::APK and configured signing key differ"; exit 1; }
       - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
