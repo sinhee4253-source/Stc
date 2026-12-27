@@ -22,6 +22,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var linkInput: EditText
     private lateinit var library: LinearLayout
+    private lateinit var countLabel: TextView
+    private lateinit var searchInput: EditText
+    private var onlyFavorites = false
     private lateinit var timerDisplay: TextView
     private var timer: CountDownTimer? = null
     private var remainingSeconds = 25 * 60L
@@ -53,61 +56,77 @@ class MainActivity : Activity() {
             }
 
         heading("STUDY SPARK ✦", 27f)
-        heading("영상 하나 보고, 공부 한 번 시작하기.", 15f)
-        heading("유튜브 앱에서 공유 → Study Spark로 바로 저장할 수 있어요.", 14f)
-        heading("유튜브 영상 추가")
-        linkInput = EditText(this).apply {
-            hint = "유튜브 영상 또는 Shorts 링크"
-            setSingleLine(true)
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-            root.addView(this)
+        heading("위젯 한 번, 바로 공부 시작", 15f)
+        countLabel = heading("저장된 영상 0개", 20f)
+        heading("1. 영상 담기", 21f)
+        action("▶ 유튜브에서 영상 찾기") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=study+motivation")))
+            } catch (_: Exception) {
+                toast("유튜브를 열 수 없어요")
+            }
         }
-        action("📋 클립보드 링크 붙여넣기") {
+        heading("유튜브에서 영상의 공유 → Study Spark를 누르면 자동 저장돼요.", 14f)
+        action("📋 복사한 유튜브 링크 바로 저장") {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val pasted = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-            if (pasted.isBlank()) toast("복사한 링크가 없어요") else {
-                linkInput.setText(pasted)
-                toast("링크를 붙여넣었어요. 저장 버튼을 눌러 주세요")
-            }
+            if (!saveYouTubeText(pasted)) toast("먼저 유튜브에서 공유 → 링크 복사를 해 주세요")
         }
-        action("＋ 유튜브 영상 저장") {
-            val id = youtubeId(linkInput.text.toString())
-            if (id == null) {
-                toast("유효한 YouTube 주소를 입력해 주세요")
-            } else {
-                val title = "YouTube · $id"
-                VideoStore.add(this, SavedVideo("youtube", "https://www.youtube.com/watch?v=$id", title, id))
-                linkInput.setText("")
-                updateLibrary()
-                toast("영상이 저장됐어요")
-            }
-        }
-        action("＋ 내 휴대폰 영상 추가") {
+        action("＋ 휴대폰에 저장된 영상 선택") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "video/*"
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             }, PICK_VIDEO)
         }
-        heading("내 영상 보관함")
-        heading("영상 제목을 누르면 위젯에 적용돼요. 길게 누르면 이름 수정·삭제.", 13f)
+        heading("직접 링크 입력 (선택 사항)", 14f)
+        linkInput = EditText(this).apply {
+            hint = "유튜브 URL 붙여넣기"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            root.addView(this)
+        }
+        action("링크 저장") {
+            if (saveYouTubeText(linkInput.text.toString())) linkInput.setText("")
+            else toast("유튜브 영상 링크를 확인해 주세요")
+        }
+
+        heading("2. 내 영상 보관함", 21f)
+        searchInput = EditText(this).apply {
+            hint = "저장한 영상 검색"
+            setSingleLine(true)
+            root.addView(this)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (::library.isInitialized) updateLibrary()
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        action("★ 즐겨찾기만 보기 / 전체 보기") {
+            onlyFavorites = !onlyFavorites
+            updateLibrary()
+        }
+        heading("제목을 누르면 위젯에 지정, 길게 누르면 이름 변경·삭제", 13f)
         library = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             root.addView(this)
         }
         status = heading("")
-        action("▶ 지금 선택된 영상 재생") { playSelected() }
-        action("❯ 다음 영상") {
-            VideoStore.next(this)
-            updateLibrary()
+        action("▶ 선택한 영상 작은 창으로 즉시 재생") {
+            if (VideoStore.selected(this) == null) toast("영상을 먼저 저장해 주세요")
+            else startActivity(Intent(this, FloatingPlayerActivity::class.java))
+        }
+        action("❯ 위젯의 다음 영상") {
+            VideoStore.next(this); updateLibrary()
         }
         action("⤨ 무작위 영상 선택") {
-            VideoStore.random(this)
-            updateLibrary()
+            VideoStore.random(this); updateLibrary()
         }
-        heading("앱 업데이트")
+        heading("3. 앱 업데이트", 18f)
         action("🔄 새 버전 확인") { checkForUpdates(showResult = true) }
-        heading("GitHub에 정식으로 올라온 APK만 확인해요. 설치 전에는 확인을 요청해요.", 13f)
+        heading("업데이트는 확인 후 설치할 수 있어요.", 13f)
         heading("집중 타이머")
         timerDisplay = heading("25:00", 29f).apply { gravity = Gravity.CENTER }
         action("10분 집중") { startTimer(10) }
@@ -134,22 +153,22 @@ class MainActivity : Activity() {
     private fun handleSharedIntent(received: Intent?) {
         if (received?.action != Intent.ACTION_SEND || received.type != "text/plain") return
         val text = received.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-        val candidate = Regex("https?://[^\\s]+").findAll(text)
-            .map { it.value.trimEnd('.', ',', ')', ']', '!', '。') }
-            .firstOrNull { youtubeId(it) != null }
-            ?: text.trim()
-        val id = youtubeId(candidate)
-        if (id == null) {
-            toast("공유된 내용에 유튜브 영상 링크가 없어요")
-            return
-        }
-        val video = SavedVideo("youtube", "https://www.youtube.com/watch?v=$id", "YouTube · $id", id)
-        VideoStore.add(this, video)
-        linkInput.setText("")
-        updateLibrary()
-        toast("유튜브 영상을 Study Spark에 저장했어요")
+        if (!saveYouTubeText(text)) toast("유튜브 영상 링크를 찾지 못했어요")
+        setIntent(Intent(this, MainActivity::class.java))
     }
 
+    private fun saveYouTubeText(text: String): Boolean {
+        val candidate = Regex("https?://[^\\s]+").findAll(text)
+            .map { it.value.trimEnd('.', ',', ')', ']', '!', '。') }
+            .firstOrNull { youtubeId(it) != null } ?: text.trim()
+        val id = youtubeId(candidate) ?: return false
+        val url = "https://www.youtube.com/watch?v=$id"
+        val alreadySaved = VideoStore.all(this).any { it.url == url }
+        VideoStore.add(this, SavedVideo("youtube", url, "YouTube · $id", id))
+        if (::library.isInitialized) updateLibrary()
+        toast(if (alreadySaved) "기존 영상이 선택됐어요" else "영상 저장 완료! 총 ${VideoStore.all(this).size}개")
+        return true
+    }
 
     /** This only checks the official GitHub Releases endpoint; no self-install permissions. */
     private fun checkForUpdates(showResult: Boolean) {
@@ -249,35 +268,42 @@ class MainActivity : Activity() {
     private fun updateLibrary() {
         library.removeAllViews()
         val videos = VideoStore.all(this)
+        val favorites = videos.count { it.favorite }
+        countLabel.text = "저장된 영상 ${videos.size}개 · 즐겨찾기 ${favorites}개"
         val selected = VideoStore.selectedIndex(this)
-        if (videos.isEmpty()) {
+        val term = searchInput.text.toString().trim()
+        val visible = videos.withIndex().filter { (_, video) ->
+            (!onlyFavorites || video.favorite) &&
+                (term.isEmpty() || video.title.contains(term, ignoreCase = true) ||
+                    video.youtubeId.contains(term, ignoreCase = true))
+        }
+        if (visible.isEmpty()) {
             library.addView(TextView(this).apply {
-                text = "아직 영상이 없어요. 링크나 내 영상을 추가해 주세요."
+                text = if (videos.isEmpty()) "아직 저장한 영상이 없어요. 유튜브에서 공유해 보세요."
+                       else "표시할 영상이 없어요. 검색어나 즐겨찾기 필터를 확인해 주세요."
                 setPadding(0, 15, 0, 15)
             })
         }
-        videos.forEachIndexed { index, video ->
+        visible.forEach { (index, video) ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
             val title = Button(this).apply {
                 text = (if (index == selected) "✓ " else "") +
-                    (if (video.favorite) "★ " else "") + video.title
-                setAllCaps(false)
+                    (if (video.favorite) "★ " else "") +
+                    (if (video.type == "youtube") "▶ " else "▣ ") + video.title
+                isAllCaps = false
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener {
                     VideoStore.select(this@MainActivity, index)
                     updateLibrary()
                 }
-                setOnLongClickListener {
-                    showVideoOptions(index)
-                    true
-                }
+                setOnLongClickListener { showVideoOptions(index); true }
             }
             val star = Button(this).apply {
                 text = if (video.favorite) "★" else "☆"
-                contentDescription = "즐겨찾기 전환"
+                contentDescription = "즐겨찾기 변경"
                 setOnClickListener {
                     VideoStore.toggleFavorite(this@MainActivity, index)
                     updateLibrary()
@@ -287,8 +313,8 @@ class MainActivity : Activity() {
             row.addView(star)
             library.addView(row)
         }
-        status.text = VideoStore.selected(this)?.title?.let { "위젯 선택 영상: $it" }
-            ?: "위젯에 표시할 영상을 등록해 주세요"
+        status.text = VideoStore.selected(this)?.title?.let { "위젯 영상: $it" }
+            ?: "위젯에 표시할 영상이 없어요"
     }
 
     private fun showVideoOptions(index: Int) {
@@ -366,7 +392,7 @@ class MainActivity : Activity() {
             toast("먼저 영상을 등록해 주세요")
             return
         }
-        startActivity(Intent(this, PlayerActivity::class.java))
+        startActivity(Intent(this, FloatingPlayerActivity::class.java))
     }
 
     private fun toast(value: String) =
