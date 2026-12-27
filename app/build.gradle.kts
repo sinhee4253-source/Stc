@@ -3,11 +3,11 @@ android {
     namespace = "com.studyspark.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.studyspark.app.overlay"
+        applicationId = "com.studyspark.app.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.9.1"
+        versionCode = 12
+        versionName = "1.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
