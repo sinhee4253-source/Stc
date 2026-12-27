@@ -165,9 +165,41 @@ class MainActivity : Activity() {
         val url = "https://www.youtube.com/watch?v=$id"
         val alreadySaved = VideoStore.all(this).any { it.url == url }
         VideoStore.add(this, SavedVideo("youtube", url, "YouTube · $id", id))
+        fetchVideoTitle(url)
         if (::library.isInitialized) updateLibrary()
         toast(if (alreadySaved) "기존 영상이 선택됐어요" else "영상 저장 완료! 총 ${VideoStore.all(this).size}개")
         return true
+    }
+
+    /** Optional public oEmbed metadata: saved links still work if YouTube declines. */
+    private fun fetchVideoTitle(url: String) {
+        UPDATE_EXECUTOR.execute {
+            try {
+                val request = "https://www.youtube.com/oembed?format=json&url=" +
+                    java.net.URLEncoder.encode(url, "UTF-8")
+                val connection = URL(request).openConnection() as HttpURLConnection
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.setRequestProperty("User-Agent", "StudySpark/0.9")
+                try {
+                    if (connection.responseCode == 200) {
+                        val json = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                        val title = json.optString("title").take(100).trim()
+                        if (title.isNotEmpty()) {
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    val index = VideoStore.all(this).indexOfFirst { it.url == url }
+                                    if (index >= 0 && VideoStore.all(this)[index].title.startsWith("YouTube · ")) {
+                                        VideoStore.rename(this, index, title)
+                                        updateLibrary()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } finally { connection.disconnect() }
+            } catch (_: Exception) { /* manual rename remains available */ }
+        }
     }
 
     /** This only checks the official GitHub Releases endpoint; no self-install permissions. */
