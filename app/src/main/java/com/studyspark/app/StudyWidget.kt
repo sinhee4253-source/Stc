@@ -18,7 +18,18 @@ import java.util.concurrent.Executors
 class StudyWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_NEXT) { VideoStore.next(context); refresh(context) }
+        when (intent.action) {
+            ACTION_NEXT -> {
+                VideoStore.next(context)
+                refresh(context)
+                if (FloatingPlayerService.isShowing) {
+                    context.startForegroundService(Intent(context, FloatingPlayerService::class.java))
+                }
+            }
+            ACTION_STOP -> {
+                context.stopService(Intent(context, FloatingPlayerService::class.java))
+            }
+        }
     }
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val selected = VideoStore.selected(context)
@@ -32,9 +43,14 @@ class StudyWidget : AppWidgetProvider() {
             val play = PendingIntent.getActivity(context, id, playIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widgetVideo, play)
             views.setOnClickPendingIntent(R.id.widgetImage, play)
+            views.setOnClickPendingIntent(R.id.widgetPlay, play)
             val nextIntent = Intent(context, StudyWidget::class.java).apply { action = ACTION_NEXT }
             val next = PendingIntent.getBroadcast(context, id, nextIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widgetNext, next)
+            val stopIntent = Intent(context, StudyWidget::class.java).apply { action = ACTION_STOP }
+            val stop = PendingIntent.getBroadcast(context, id + 50000, stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            views.setOnClickPendingIntent(R.id.widgetStop, stop)
             views.setImageViewResource(R.id.widgetImage, android.R.drawable.ic_media_play)
             manager.updateAppWidget(id, views)
         }
@@ -52,6 +68,7 @@ class StudyWidget : AppWidgetProvider() {
     }
     companion object {
         private const val ACTION_NEXT = "com.studyspark.app.NEXT"
+        private const val ACTION_STOP = "com.studyspark.app.WIDGET_STOP"
         private val executor = Executors.newSingleThreadExecutor()
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
