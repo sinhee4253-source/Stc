@@ -23,3 +23,10 @@ This is an unsigned release / personal signed debug build for testing, not a Pla
 ## v0.7 install compatibility
 
 v0.7 uses applicationId `com.studyspark.app.fresh` so it can install alongside previously signed `com.studyspark.app` builds. Existing videos remain in the old app and are not automatically imported. Do not uninstall the old app before recording any links you need. Future updates to this new package require the same signing certificate; the workflow currently caches its debug signing keystore on a best-effort basis. Device installation and upgrade tests are still needed.
+
+
+## Home-screen overlay player (0.8.1)
+
+Tapping the Study Spark widget launches a small, movable floating video window above the home screen. On first use grant the Android “Display over other apps” permission. Locally selected videos play with sound; YouTube embeds need a tap and may refuse playback. The window is **not an actual playing widget** because Android AppWidget RemoteViews cannot host a live video surface. The overlay shows a foreground notification and has a close (X) control.
+
+0.8.1 uses a distinct application ID `com.studyspark.app.overlay` because the previously built 0.7 and 0.8 debug APKs had different signing certificates. Existing installations may coexist, but saved videos are not automatically transferred. This is a temporary compatibility measure; future in-place updates require properly managed persistent signing keys.
