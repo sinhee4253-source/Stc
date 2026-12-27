@@ -191,6 +191,7 @@ class FloatingPlayerService : Service() {
             wm.addView(wrapper, lp)
             window = wrapper
             params = lp
+            isShowing = true
         } catch (_: Exception) {
             clearWindow()
             stopSelf()
@@ -209,6 +210,7 @@ class FloatingPlayerService : Service() {
             try { manager?.removeView(view) } catch (_: Exception) {}
         }
         window = null
+        isShowing = false
     }
 
     override fun onDestroy() {
@@ -217,6 +219,8 @@ class FloatingPlayerService : Service() {
     }
 
     companion object {
+        @Volatile var isShowing = false
+            private set
         const val ACTION_STOP = "com.studyspark.app.STOP_OVERLAY"
         private const val CHANNEL = "study_spark_floating"
     }
