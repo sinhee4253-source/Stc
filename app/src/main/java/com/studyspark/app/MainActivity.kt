@@ -3,6 +3,8 @@ package com.studyspark.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ComponentName
+import android.app.WallpaperManager
 import android.content.pm.PackageManager
 import android.os.Build
 import org.json.JSONObject
@@ -132,6 +134,21 @@ class MainActivity : Activity() {
         heading("3. 앱 업데이트", 18f)
         action("🔄 새 버전 확인") { checkForUpdates(showResult = true) }
         heading("업데이트는 확인 후 설치할 수 있어요.", 13f)
+        heading("4. 누르지 않아도 보이는 반복 영상", 18f)
+        heading("휴대폰 영상을 선택하고 아래 버튼을 누르면 홈 화면 배경에서 소리 없이 반복 재생돼요. 유튜브 링크는 배경 영상으로 직접 사용할 수 없어요.", 13f)
+        action("▣ 선택한 영상으로 라이브 배경화면 설정") {
+            val video = VideoStore.selected(this)
+            if (video == null || video.type != "local") {
+                toast("배경화면에 사용할 휴대폰 영상을 먼저 선택해 주세요")
+            } else {
+                try {
+                    startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                        putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                            ComponentName(this@MainActivity, LoopWallpaperService::class.java))
+                    })
+                } catch (_: Exception) { toast("이 기기에서 라이브 배경화면 설정을 열 수 없어요") }
+            }
+        }
         heading("집중 타이머")
         timerDisplay = heading("25:00", 29f).apply { gravity = Gravity.CENTER }
         action("10분 집중") { startTimer(10) }
