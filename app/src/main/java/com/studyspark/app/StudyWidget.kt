@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
 import android.widget.RemoteViews
 import java.net.HttpURLConnection
 import java.net.URL
@@ -19,6 +21,20 @@ class StudyWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
+            ACTION_PLAY -> {
+                if (VideoStore.selected(context) == null) {
+                    context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else if (!Settings.canDrawOverlays(context)) {
+                    // Only the first permission grant requires opening Settings.
+                    context.startActivity(Intent(context, FloatingPlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else {
+                    try {
+                        context.startForegroundService(Intent(context, FloatingPlayerService::class.java))
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "이 기기에서 재생을 시작하지 못했어요", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             ACTION_NEXT -> {
                 VideoStore.next(context)
                 refresh(context)
@@ -37,10 +53,9 @@ class StudyWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget)
             views.setTextViewText(R.id.widgetTitle, "STUDY SPARK · 저장된 영상 ${VideoStore.all(context).size}개")
             views.setTextViewText(R.id.widgetVideo, selected?.title ?: "공유로 영상 추가하기")
-            val playIntent = Intent(context, if (selected == null) MainActivity::class.java else FloatingPlayerActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val play = PendingIntent.getActivity(context, id, playIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val playIntent = Intent(context, StudyWidget::class.java).apply { action = ACTION_PLAY }
+            val play = PendingIntent.getBroadcast(context, id + 100000, playIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(R.id.widgetVideo, play)
             views.setOnClickPendingIntent(R.id.widgetImage, play)
             views.setOnClickPendingIntent(R.id.widgetPlay, play)
@@ -67,6 +82,7 @@ class StudyWidget : AppWidgetProvider() {
         }
     }
     companion object {
+        private const val ACTION_PLAY = "com.studyspark.app.WIDGET_PLAY"
         private const val ACTION_NEXT = "com.studyspark.app.NEXT"
         private const val ACTION_STOP = "com.studyspark.app.WIDGET_STOP"
         private val executor = Executors.newSingleThreadExecutor()
