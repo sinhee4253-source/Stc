@@ -102,6 +102,20 @@ class FloatingPlayerService : Service() {
             setOnClickListener { stopSelf() }
         }
         header.addView(name)
+        if (selected.type == "youtube") {
+            val youtube = Button(this).apply {
+                text = "YouTube"
+                setAllCaps(false)
+                setOnClickListener {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(selected.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@FloatingPlayerService, "YouTube 앱을 열 수 없어요.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            header.addView(youtube)
+        }
         header.addView(close)
         wrapper.addView(header)
 
@@ -138,16 +152,11 @@ class FloatingPlayerService : Service() {
             wrapper.addView(web, LinearLayout.LayoutParams(width, videoHeight))
             val id = selected.youtubeId
             if (id.matches(Regex("[A-Za-z0-9_-]{11}"))) {
-                val html = """
-                  <!doctype html><html><head>
-                  <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <style>html,body{margin:0;background:#000;width:100%;height:100%}
-                  iframe{width:100%;height:100%;border:0}</style></head><body>
-                  <iframe src="https://www.youtube-nocookie.com/embed/$id?playsinline=1&controls=1&autoplay=1"
-                  allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-                  </body></html>
-                """.trimIndent()
-                web.loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
+                // YouTube's official WebView guidance requires a Referer tied to the
+                // actual installed application ID, not a fabricated website origin.
+                // This does not override per-video embed restrictions.
+                val playerUrl = "https://www.youtube.com/embed/$id?playsinline=1&controls=1&autoplay=1"
+                web.loadUrl(playerUrl, mapOf("Referer" to "https://$packageName/"))
             }
         }
 
